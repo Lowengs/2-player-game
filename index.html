@@ -165,12 +165,56 @@ input:focus{border-color:#2563eb}
 .ucol{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .ucol.big{width:44px;height:44px;cursor:pointer}
 .unoact{padding:10px 18px;border-radius:99px;background:linear-gradient(135deg,#60a5fa,#2563eb);color:#fff;cursor:pointer;font-weight:700}
+/* Polished app shell */
+body{overflow-x:hidden;background:linear-gradient(145deg,#eff7ff 0%,#dbeafe 45%,#eef2ff 100%)}
+body::before,body::after{content:"";position:fixed;border-radius:50%;filter:blur(4px);z-index:-1;opacity:.6;animation:floaty 9s ease-in-out infinite}
+body::before{width:280px;height:280px;background:#93c5fd;left:-100px;top:-80px}
+body::after{width:340px;height:340px;background:#a5f3fc;right:-150px;bottom:-120px;animation-delay:-4s}
+@keyframes floaty{50%{transform:translateY(22px) scale(1.06)}}
+.hero{display:flex;align-items:center;justify-content:center;gap:13px;margin:12px 0 20px}
+.hero h1{text-align:left;margin:0;font-size:2.15rem;letter-spacing:-.04em;background:linear-gradient(120deg,#1d4ed8,#0891b2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .sub{text-align:left;margin:2px 0 0}
+.brandmark{width:54px;height:54px;border-radius:17px;display:grid;place-items:center;color:#fff;font-size:1.15rem;font-weight:700;background:linear-gradient(145deg,#2563eb,#06b6d4);box-shadow:0 10px 24px rgba(37,99,235,.3);transform:rotate(-5deg)}
+.card{background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(239,246,255,.7));border-color:rgba(255,255,255,.95);box-shadow:0 18px 55px rgba(30,64,175,.13)}
+.pk{overflow:hidden;min-height:126px;background:linear-gradient(145deg,#fff,#eff6ff);border-color:#dbeafe;box-shadow:0 5px 16px rgba(37,99,235,.1)}
+.pk::after{content:"";position:absolute;width:80px;height:80px;border-radius:50%;right:-34px;bottom:-42px;background:linear-gradient(145deg,rgba(96,165,250,.16),rgba(34,211,238,.16));transition:.25s}
+.pk:hover::after,.pk.on::after{transform:scale(1.6)}
+.pk.on{border-color:#3b82f6;background:linear-gradient(145deg,#eff6ff,#dbeafe)}
+.pk .ic{font-size:2.25rem;filter:drop-shadow(0 4px 5px rgba(30,64,175,.18))}
+.btn{position:relative;overflow:hidden}.btn:active{transform:translateY(1px) scale(.98)}
+.players{background:rgba(219,234,254,.55);padding:6px;border-radius:22px}
+.score{padding:9px 13px;border-radius:16px;background:rgba(255,255,255,.7)}
+/* Battleship */
+.bswrap{width:var(--bw);margin:auto;display:grid;gap:16px}
+.bslabel{display:flex;align-items:center;justify-content:space-between;font-size:.88rem;font-weight:700;margin:0 3px 6px}
+.bsgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;padding:7px;border-radius:17px;background:linear-gradient(145deg,#2563eb,#0e7490);box-shadow:0 12px 24px rgba(30,64,175,.2)}
+.bsc{aspect-ratio:1;border-radius:6px;background:rgba(224,242,254,.72);display:grid;place-items:center;font-size:min(5vw,22px);transition:.18s;position:relative}
+.bsc.go{cursor:crosshair}.bsc.go:hover{background:#fff;transform:scale(1.08);z-index:1}
+.bsc.ship{background:#64748b;box-shadow:inset 0 0 0 2px #cbd5e1}
+.bsc.hit{background:#fb7185}.bsc.hit::after{content:"✹";color:#fff;font-weight:700}
+.bsc.miss::after{content:"•";color:#1d4ed8;font-size:1.7em}
+.bsc.sunk{background:#be123c;animation:pulse .8s infinite}
+.bskey{font-size:.78rem;opacity:.7;text-align:center;margin-top:6px}
+/* Word Scramble */
+.wstage{width:var(--bw);margin:auto;padding:24px 16px;border-radius:26px;text-align:center;background:linear-gradient(145deg,#1d4ed8,#0891b2);color:#fff;box-shadow:0 18px 38px rgba(30,64,175,.25);position:relative;overflow:hidden}
+.wstage::before{content:"ABC";position:absolute;font-size:7rem;font-weight:700;opacity:.055;right:-8px;top:-28px;transform:rotate(10deg)}
+.wround{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;opacity:.75}
+.wtiles{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:18px 0}
+.wtile{width:clamp(30px,8vw,43px);height:clamp(38px,10vw,52px);display:grid;place-items:center;border-radius:11px;background:#fff;color:#1d4ed8;font-size:1.45rem;font-weight:700;box-shadow:0 5px 0 #bfdbfe;animation:tilein .3s both}
+.wtile:nth-child(2n){transform:translateY(3px)}
+@keyframes tilein{from{opacity:0;transform:translateY(12px) rotate(8deg)}}
+.wform{display:flex;gap:8px;max-width:390px;margin:auto}.wform input{border:0;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+.wform .btn{flex:0 0 auto;background:#fff;color:#1d4ed8;box-shadow:none}
+.wscore{display:flex;justify-content:center;gap:20px;margin-top:14px;font-weight:700}
+@media(max-width:430px){.wrap{padding:10px}.card{padding:13px;border-radius:20px}.hero{margin-top:8px}.hero h1{font-size:1.8rem}.brandmark{width:46px;height:46px}.pickgrid{grid-template-columns:1fr 1fr;gap:8px}.pk{padding:10px;min-height:116px}.bswrap{gap:12px}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>🎲 Lowe Gims</h1>
-  <p class="sub">Two players. One link. Many games.</p>
+  <div class="hero">
+    <div class="brandmark">LG</div>
+    <div><h1>Lowe Gims</h1><p class="sub">Our little game night, anywhere.</p></div>
+  </div>
 
   <div id="lobby">
     <div class="card" style="text-align:center">
@@ -756,7 +800,83 @@ G.uno={name:'UNO',icon:'🎴',
     return h+'</div>';
   }};
 
-Object.assign(DESC,{uno:'Match colors or numbers. Empty your hand',chess:'The classic. Checkmate the king',snakes:'Race to 100. Beware the snakes',hex:'Link your two sides first',memory:'Find the most pairs',monopoly:'Buy streets, collect rent, win'});
+/* ---------- Word Scramble ---------- */
+const WORDS=['ADVENTURE','SUNSHINE','PUZZLE','RAINBOW','POPCORN','CUPCAKE','JOURNEY','CASTLE','BLOSSOM','DIAMOND','PENGUIN','MARBLE','CANDLE','PICNIC','OCEAN','GALAXY','COFFEE','GARDEN','MYSTERY','TREASURE'];
+function wsMix(word){
+  const a=word.split('');
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  if(a.join('')===word)[a[0],a[1]]=[a[1],a[0]];
+  return a.join('');
+}
+function wsRound(){
+  const pool=WORDS.slice();
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+  return pool.slice(0,12).map(a=>({a,q:wsMix(a)}));
+}
+G.scramble={name:'Word Scramble',icon:'🔤',
+  init:()=>({g:'scramble',words:wsRound(),at:0,points:[0,0],turn:0,win:null,note:'First to solve 5 words wins!'}),
+  move(s,a,p){
+    if(!Array.isArray(a)||a[0]!=='guess'||typeof a[1]!=='string')return null;
+    const guess=a[1].toUpperCase().replace(/[^A-Z]/g,''),answer=s.words[s.at].a;
+    if(!guess)return null;
+    if(guess===answer){
+      s.points[p]++;s.note=`${names[p]} solved ${answer}!`;
+      if(s.points[p]>=5){s.win=p;return s}
+      s.at++;s.turn=1-p;
+    }else{s.note=`${names[p]} tried, but that was not it.`;s.turn=1-p}
+    return s;
+  },
+  info(s){return [s.points[0]+' words',s.points[1]+' words']},
+  render(s,can){
+    const w=s.words[s.at];
+    return `<div class="wstage"><div class="wround">Word ${s.at+1} · First to 5</div><div class="wtiles">${w.q.split('').map(c=>`<span class="wtile">${c}</span>`).join('')}</div>${can?'<div class="wform"><input id="wordGuess" autocomplete="off" maxlength="16" placeholder="Type the word"><button class="btn" data-word>Guess</button></div>':`<p>Waiting for ${esc(names[s.turn])} to guess…</p>`}<div class="wscore"><span>${esc(names[0])}: ${s.points[0]}</span><span>${esc(names[1])}: ${s.points[1]}</span></div></div>`;
+  }};
+
+/* ---------- Battleship ---------- */
+const BSN=8,BSF=[4,3,3,2,2];
+function bsFleet(){
+  const fleet=[],used=new Set();
+  for(const len of BSF){
+    let cells;
+    do{
+      const vert=Math.random()<.5,r=Math.floor(Math.random()*(vert?BSN-len+1:BSN)),c=Math.floor(Math.random()*(vert?BSN:BSN-len+1));
+      cells=Array.from({length:len},(_,k)=>(r+(vert?k:0))*BSN+c+(vert?0:k));
+    }while(cells.some(i=>used.has(i)));
+    cells.forEach(i=>used.add(i));fleet.push(cells);
+  }
+  return fleet;
+}
+const bsSunk=(ship,shots)=>ship.every(i=>shots[i]==='hit');
+const bsLeft=(s,p)=>s.ships[p].filter(ship=>!bsSunk(ship,s.shots[1-p])).length;
+G.battleship={name:'Battleship',icon:'🚢',
+  init:()=>({g:'battleship',ships:[bsFleet(),bsFleet()],shots:[Array(64).fill(null),Array(64).fill(null)],turn:0,win:null,note:'Find and sink all 5 ships!'}),
+  move(s,a,p){
+    if(typeof a!=='number'||a<0||a>=64||s.shots[p][a]!==null)return null;
+    const enemy=1-p,hit=s.ships[enemy].some(ship=>ship.includes(a));
+    s.shots[p][a]=hit?'hit':'miss';
+    const sunk=s.ships[enemy].find(ship=>ship.includes(a)&&bsSunk(ship,s.shots[p]));
+    s.note=hit?(sunk?`${names[p]} sank a ship!`:`${names[p]} scored a hit!`):`${names[p]} missed.`;
+    if(bsLeft(s,enemy)===0)s.win=p;else s.turn=enemy;
+    return s;
+  },
+  info(s){return [bsLeft(s,0)+' ships',bsLeft(s,1)+' ships']},
+  render(s,can){
+    const mine=me,enemy=1-me,myFire=s.shots[mine],theirFire=s.shots[enemy];
+    const ownCells=new Set(s.ships[mine].flat());
+    const sunkMine=new Set(s.ships[mine].filter(ship=>bsSunk(ship,theirFire)).flat());
+    const sunkEnemy=new Set(s.ships[enemy].filter(ship=>bsSunk(ship,myFire)).flat());
+    const grid=(target)=>{
+      const shots=target?myFire:theirFire;
+      return '<div class="bsgrid">'+Array.from({length:64},(_,i)=>{
+        const shot=shots[i],ship=!target&&ownCells.has(i),sunk=(target?sunkEnemy:sunkMine).has(i);
+        const cls=['bsc',ship?'ship':'',shot||'',sunk?'sunk':'',target&&can&&!shot?'go':''].join(' ');
+        return `<div class="${cls}" ${target&&can&&!shot?`data-a="${i}"`:''}></div>`;
+      }).join('')+'</div>';
+    };
+    return `<div class="bswrap"><section><div class="bslabel"><span>🎯 Enemy waters</span><span>${bsLeft(s,enemy)} ships left</span></div>${grid(true)}</section><section><div class="bslabel"><span>🛡️ Your fleet</span><span>${bsLeft(s,mine)} ships safe</span></div>${grid(false)}</section><div class="bskey">Red means hit · Blue dot means miss · Gray is your ship</div></div>`;
+  }};
+
+Object.assign(DESC,{uno:'Match colors or numbers. Empty your hand',chess:'The classic. Checkmate the king',snakes:'Race to 100. Beware the snakes',hex:'Link your two sides first',memory:'Find the most pairs',monopoly:'Buy streets, collect rent, win',scramble:'Solve the mixed word first',battleship:'Find and sink every hidden ship'});
 
 /* ---------- game flow ---------- */
 const canMove=()=>S&&S.win===null&&me===S.turn;
@@ -839,10 +959,15 @@ $('#mOk').onclick=()=>$('#modal').classList.add('hide');
 
 $('#board').addEventListener('click',e=>{
   if(!canMove())return;
+  const word=e.target.closest('[data-word]');
+  if(word){const input=$('#wordGuess');if(input&&input.value.trim())act(['guess',input.value]);return}
   const s=e.target.closest('[data-sel]');
   if(s){ui.sel=+s.dataset.sel;draw();return}
   const a=e.target.closest('[data-a]');
   if(a)act(JSON.parse(a.dataset.a));
+});
+$('#board').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.id==='wordGuess'&&canMove()&&e.target.value.trim())act(['guess',e.target.value]);
 });
 $('#picker').addEventListener('click',e=>{const c=e.target.closest('[data-g]');if(c)pickGame(c.dataset.g)});
 $('#again').onclick=()=>{
