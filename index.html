@@ -840,7 +840,8 @@ $('#board').addEventListener('click',e=>{
 $('#picker').addEventListener('click',e=>{const c=e.target.closest('[data-g]');if(c)pickGame(c.dataset.g)});
 $('#again').onclick=()=>{
   if(!S||S.win!==null)return;
-  if(isHost)startGame(S.g);else conn.send({t:'restart'});
+  if(isHost)startGame(S.g,names[0]+' restarted the game.');
+  else{conn.send({t:'restart'});toast('Restart sent')}
 };
 $('#forfeit').onclick=()=>{
   if(!S||S.win!==null)return;
@@ -873,7 +874,7 @@ function start(){
       if(d.t==='hello'){names[1]=String(d.name||'Partner').slice(0,14);broadcast();draw()}
       else if(d.t==='move'&&S&&S.win===null&&S.turn===1){const ns=G[S.g].move(clone(S),d.a,1);if(ns)push(ns)}
       else if(d.t==='pick')voteGame(1,d.g);
-      else if(d.t==='restart'){if(S&&S.win===null)startGame(S.g)}
+      else if(d.t==='restart'){if(S&&S.win===null)startGame(S.g,names[1]+' restarted the game.')}
       else if(d.t==='forfeit')forfeit(1);
     });
     c.on('close',()=>toast('Your partner left'));
