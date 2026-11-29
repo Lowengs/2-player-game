@@ -96,6 +96,10 @@ input:focus{border-color:#2563eb}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 20px;border-radius:99px;opacity:0;transition:.3s;pointer-events:none}
 .toast.show{opacity:1}
 .pickgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.pk{position:relative}
+.vd{position:absolute;top:10px;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.vd.p0{right:10px;background:var(--p0)}.vd.p1{right:30px;background:var(--p1)}
+.vsub{display:block;font-weight:500;font-size:.8rem;opacity:.7;margin-top:2px}
 .gname{text-align:center;font-weight:700;font-size:1.1rem;opacity:.85}
 .cap{text-align:center;font-size:.85rem;opacity:.7;margin:10px 0 0}
 .chs{grid-template-columns:repeat(8,1fr);border-radius:14px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.15)}
@@ -214,7 +218,7 @@ const $=s=>document.querySelector(s);
 const clone=o=>JSON.parse(JSON.stringify(o));
 let S=null,me=null,names=['Player 1','Player 2'],conn=null,peer=null,isHost=false,ui={sel:null};
 const G={};
-let scores={w:[0,0],d:0},starter=0,showPick=true;
+let scores={w:[0,0],d:0},starter=0,showPick=true,votes=[null,null];
 const DESC={ttt:'Get 3 in a row',c4:'Drop discs, get 4 in a row',gomoku:'Get 5 in a row on a big board',reversi:"Flip your partner's discs",checkers:'Jump and crown kings',dots:'Close boxes to win them',mancala:'Sow stones, fill your store'};
 
 /* ---------- helpers ---------- */
@@ -755,19 +759,34 @@ function push(ns){
   if(ns.win!==null&&S&&S.win===null){if(ns.win==='d')scores.d++;else scores.w[ns.win]++}
   S=ns;ui.sel=null;broadcast();draw();
 }
-function broadcast(){if(conn&&conn.open)conn.send({t:'state',s:S,names,scores})}
+function broadcast(){if(conn&&conn.open)conn.send({t:'state',s:S,names,scores,votes})}
 
 function act(a){
   if(!canMove())return;
   if(isHost){const ns=G[S.g].move(clone(S),a,S.turn);if(ns)push(ns)}
   else conn.send({t:'move',a});
 }
+function startGame(g,note){
+  if(S&&S.win!==null)starter=1-starter;
+  votes=[null,null];
+  const ns=G[g].init();ns.turn=starter;
+  if(note)ns.note=note;
+  push(ns);
+}
+function voteGame(p,g){
+  if(!G[g]||(S&&S.win===null))return;
+  votes[p]=g;
+  if(votes[0]!==null&&votes[1]!==null){
+    if(votes[0]===votes[1])startGame(g);
+    else{
+      const win=Math.random()<0.5?0:1,pick=votes[win];
+      startGame(pick,`You picked different games. Coin flip chose ${G[pick].name}.`);
+    }
+  }else{broadcast();draw()}
+}
 function pickGame(g){
   if(!G[g])return;
-  if(isHost){
-    if(S&&S.win!==null)starter=1-starter;
-    const ns=G[g].init();ns.turn=starter;push(ns);
-  }else conn.send({t:'pick',g});
+  if(isHost)voteGame(0,g);else conn.send({t:'pick',g});
 }
 function forfeit(who){
   if(!S||S.win!==null)return;
@@ -783,8 +802,9 @@ function draw(){
   $('#boardCard').classList.toggle('hide',!S);
   $('#ctl').classList.toggle('hide',over);
   $('#pickCard').classList.toggle('hide',!over);
-  $('#pickTitle').textContent=S?'Pick your next game':'Pick a game to play';
-  $('#picker').innerHTML=Object.keys(G).map(k=>`<button class="pk ${S&&k===S.g?'on':''}" data-g="${k}"><span class="ic">${G[k].icon}</span><b>${G[k].name}</b><span>${DESC[k]||''}</span></button>`).join('');
+  const mv=votes[me],pv=votes[1-me];
+  $('#pickTitle').innerHTML=(S?'Vote for your next game':'Vote for a game')+`<small class="vsub">${mv===null?(pv===null?'Both vote. Same pick starts it. Different picks get a coin flip.':esc(names[1-me])+' voted. Your turn to vote!'):'You voted '+esc(G[mv].name)+'. Waiting for '+esc(names[1-me])+'...'}</small>`;
+  $('#picker').innerHTML=Object.keys(G).map(k=>`<button class="pk ${mv===k?'on':''}" data-g="${k}">${votes[0]===k?'<i class="vd p0"></i>':''}${votes[1]===k?'<i class="vd p1"></i>':''}<span class="ic">${G[k].icon}</span><b>${G[k].name}</b><span>${DESC[k]||''}</span></button>`).join('');
   if(!S)return;
   $('#now').textContent=G[S.g].icon+' '+G[S.g].name;
   let m;
@@ -818,7 +838,10 @@ $('#board').addEventListener('click',e=>{
   if(a)act(JSON.parse(a.dataset.a));
 });
 $('#picker').addEventListener('click',e=>{const c=e.target.closest('[data-g]');if(c)pickGame(c.dataset.g)});
-$('#again').onclick=()=>{if(S&&S.win===null)pickGame(S.g)};
+$('#again').onclick=()=>{
+  if(!S||S.win!==null)return;
+  if(isHost)startGame(S.g);else conn.send({t:'restart'});
+};
 $('#forfeit').onclick=()=>{
   if(!S||S.win!==null)return;
   if(!confirm('Give up this game? Your partner gets the point.'))return;
@@ -849,7 +872,8 @@ function start(){
     c.on('data',d=>{
       if(d.t==='hello'){names[1]=String(d.name||'Partner').slice(0,14);broadcast();draw()}
       else if(d.t==='move'&&S&&S.win===null&&S.turn===1){const ns=G[S.g].move(clone(S),d.a,1);if(ns)push(ns)}
-      else if(d.t==='pick')pickGame(d.g);
+      else if(d.t==='pick')voteGame(1,d.g);
+      else if(d.t==='restart'){if(S&&S.win===null)startGame(S.g)}
       else if(d.t==='forfeit')forfeit(1);
     });
     c.on('close',()=>toast('Your partner left'));
@@ -867,7 +891,7 @@ function joinAsGuest(){
   peer.on('open',()=>{
     conn=peer.connect(ROOM,{reliable:true});
     conn.on('open',()=>{conn.send({t:'hello',name:myName()});toast('Connected!')});
-    conn.on('data',d=>{if(d.t==='state'){S=d.s;ui.sel=null;names=d.names;scores=d.scores||scores;draw()}});
+    conn.on('data',d=>{if(d.t==='state'){S=d.s;ui.sel=null;names=d.names;scores=d.scores||scores;votes=d.votes||[null,null];draw()}});
     conn.on('close',()=>toast('Your partner left'));
   });
   peer.on('error',e=>{
