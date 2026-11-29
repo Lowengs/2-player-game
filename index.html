@@ -110,7 +110,7 @@ input:focus{border-color:#2563eb}
 .cq.chk{background:#ff9aa9!important}
 .cq.tg{cursor:pointer}
 .cq.tg::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(20,40,90,.35)}
-.cq.tg.cap::after{width:86%;height:86%;background:none;border:4px solid rgba(47,107,255,.85)}
+.cq.tg.cp::after{width:86%;height:86%;background:none;border:4px solid rgba(47,107,255,.85)}
 .pc{position:relative;z-index:1;text-shadow:0 2px 3px rgba(0,0,0,.3)}
 .pc.w{color:#fff;-webkit-text-stroke:1px #1e3a5f}
 .pc.b{color:#0f1f3d}
@@ -471,12 +471,18 @@ G.chess={name:'Chess',icon:'♞',
     if(!Array.isArray(a))return null;
     const [f,t]=a;
     if(!(f>=0&&f<64&&t>=0&&t<64)||s.b[f]===null||chCol(s.b[f])!==p||!chLegal(s.b,f).includes(t))return null;
+    const capt=s.b[t]!==null,moved=s.b[f][1];
     s.b[t]=s.b[f];s.b[f]=null;
     if(s.b[t][1]==='P'&&(t>>3)===(p===0?0:7))s.b[t]=(p===0?'w':'b')+'Q';
     s.last=[f,t];
     const n=1-p;
     s.chk=chAttacked(s.b,n);
+    s.quiet=(capt||moved==='P')?0:(s.quiet||0)+1;
+    const rest=s.b.filter(q=>q!==null&&q[1]!=='K');
+    const weak=rest.length===0||(rest.length===1&&'NB'.includes(rest[0][1]));
     if(!chHasMove(s.b,n)){s.win=s.chk?p:'d';s.note=s.chk?'Checkmate!':'Stalemate'}
+    else if(weak){s.win='d';s.note='Not enough pieces to checkmate'}
+    else if(s.quiet>=100){s.win='d';s.note='50 moves with no capture or pawn move'}
     else{s.turn=n;s.note=s.chk?'Check!':''}
     return s;
   },
@@ -489,7 +495,7 @@ G.chess={name:'Chess',icon:'♞',
     let h='<div class="grid chs">';
     for(let i=0;i<64;i++){
       const q=s.b[i],dark=((i>>3)+(i&7))%2,isT=tg.includes(i);
-      const cls=['cq',dark?'d':'l',s.last&&s.last.includes(i)?'lm':'',sel===i?'sel':'',isT?'tg':'',isT&&q!==null?'cap':'',kingSq===i?'chk':''].join(' ');
+      const cls=['cq',dark?'d':'l',s.last&&s.last.includes(i)?'lm':'',sel===i?'sel':'',isT?'tg':'',isT&&q!==null?'cp':'',kingSq===i?'chk':''].join(' ');
       const piece=q===null?'':`<span class="pc ${q[0]} ${mine.has(i)?'can':''}" ${mine.has(i)?`data-sel="${i}"`:''}>${CH[q[1]]}</span>`;
       h+=`<div class="${cls}" ${isT?`data-a='${JSON.stringify([sel,i])}'`:''}>${piece}</div>`;
     }
@@ -707,8 +713,9 @@ G.uno={name:'UNO',icon:'🎴',
     const h=s.hands[p],o=1-p;
     if(a==='draw'){
       if(s.drew!==null)return null;
+      const before=h.length;
       uDraw(s,p,1);
-      const cd=h[h.length-1];
+      const cd=h.length>before?h[h.length-1]:null;
       if(cd&&uPlayable(s,cd)){s.drew=h.length-1;s.note=`${names[p]} drew a card`}
       else{s.turn=o;s.note=`${names[p]} drew and passed`}
       return s;
@@ -856,13 +863,17 @@ const myName=()=>($('#name').value.trim()||'Player').slice(0,14);
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),3000)}
 function status(t){$('#status').textContent=t}
 
-$('#play').onclick=()=>{localStorage.setItem('cozyName',myName());$('#play').disabled=true;start()};
+$('#play').onclick=()=>{
+  if(typeof Peer==='undefined'){status('Could not load the connection tool. Check your internet and reload.');return}
+  localStorage.setItem('cozyName',myName());$('#play').disabled=true;start();
+};
 
 function start(){
   if(peer)peer.destroy();
   conn=null;
   status('Connecting...');
   peer=new Peer(ROOM);
+  peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
   peer.on('open',()=>{
     isHost=true;me=0;names=[myName(),'Partner'];
     status('Waiting for your partner to open this same link...');
@@ -890,10 +901,10 @@ function joinAsGuest(){
   if(peer)peer.destroy();
   peer=new Peer();
   peer.on('open',()=>{
-    conn=peer.connect(ROOM,{reliable:true});
-    conn.on('open',()=>{conn.send({t:'hello',name:myName()});toast('Connected!')});
-    conn.on('data',d=>{if(d.t==='state'){S=d.s;ui.sel=null;names=d.names;scores=d.scores||scores;votes=d.votes||[null,null];draw()}});
-    conn.on('close',()=>toast('Your partner left'));
+    const c=peer.connect(ROOM,{reliable:true});conn=c;
+    c.on('open',()=>{c.send({t:'hello',name:myName()});toast('Connected!')});
+    c.on('close',()=>{if(conn!==c)return;conn=null;toast('Your partner left. Reconnecting...');setTimeout(start,1500)});
+    c.on('data',d=>{if(d.t==='state'){S=d.s;ui.sel=null;names=d.names;scores=d.scores||scores;votes=d.votes||[null,null];draw()}});
   });
   peer.on('error',e=>{
     if(e.type==='peer-unavailable'){status('Looking for your partner...');setTimeout(start,2000)}
