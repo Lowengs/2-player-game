@@ -149,6 +149,12 @@ input:focus{border-color:#2563eb}
 .mnact.alt{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .cash0{color:var(--p0)}.cash1{color:var(--p1)}
 .modal{position:fixed;inset:0;background:rgba(20,40,80,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:grid;place-items:center;z-index:10}
+.turnbadge{position:fixed;right:14px;top:50%;z-index:9;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:12px 15px;border-radius:99px 10px 10px 99px;color:#fff;font-weight:700;background:linear-gradient(135deg,#2563eb,#06b6d4);box-shadow:0 12px 30px rgba(37,99,235,.35);animation:turnIn .3s ease-out,turnGlow 1.2s ease-in-out infinite alternate}
+.turnbadge span{width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.2)}
+@keyframes turnIn{from{opacity:0;transform:translate(30px,-50%)}}
+@keyframes turnGlow{to{box-shadow:0 14px 38px rgba(6,182,212,.58)}}
+@media(max-width:760px){.turnbadge{right:8px;top:auto;bottom:16px;transform:none;border-radius:99px;padding:10px 13px}.turnbadge span{width:8px;height:8px}@keyframes turnIn{from{opacity:0;transform:translateY(20px)}}}
+@media(prefers-reduced-motion:reduce){.turnbadge{animation:none!important}}
 .rollover{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,rgba(59,130,246,.74),rgba(15,23,42,.92));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .rollbox{width:min(88vw,390px);padding:30px 24px 26px;border-radius:32px;text-align:center;color:#fff;background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.32);box-shadow:0 28px 80px rgba(0,0,0,.35);animation:rollboxIn .35s ease-out}
 .rolldie{font-size:3.4rem;line-height:1;margin-bottom:12px;filter:drop-shadow(0 8px 12px rgba(0,0,0,.25));animation:diceRoll .62s linear infinite}
@@ -206,6 +212,17 @@ body::after{width:340px;height:340px;background:#a5f3fc;right:-150px;bottom:-120
 .bsc.hit{background:#fb7185}.bsc.hit::after{content:"✹";color:#fff;font-weight:700}
 .bsc.miss::after{content:"•";color:#1d4ed8;font-size:1.7em}
 .bsc.sunk{background:#be123c;animation:pulse .8s infinite}
+.bssetup{width:var(--bw);margin:auto;text-align:center;padding:8px 0}
+.bssetup h3{font-size:1.45rem;margin:4px 0}.bssetup p{margin:4px 0 12px;opacity:.75}
+.bsplaceicon{font-size:2.6rem;filter:drop-shadow(0 5px 7px rgba(30,64,175,.2))}
+.bsdirections{display:flex;gap:8px;justify-content:center;margin:10px 0}
+.bsdir{font:inherit;font-weight:700;border:2px solid #bfdbfe;border-radius:99px;padding:8px 14px;background:#fff;color:var(--ink);cursor:pointer}
+.bsdir.on{border-color:#2563eb;background:#dbeafe;color:#1d4ed8;box-shadow:0 4px 12px rgba(37,99,235,.18)}
+.fleetlist{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;margin:10px 0}
+.fleetship{padding:5px 8px;border-radius:9px;background:#e2e8f0;color:#64748b;font-size:.72rem;letter-spacing:-2px}
+.fleetship.done{background:#64748b;color:#fff}.fleetship.next{background:#dbeafe;color:#2563eb;outline:2px solid #60a5fa;animation:waitPulse .8s infinite alternate}
+.bsc.placego{cursor:pointer;background:#dbeafe;box-shadow:inset 0 0 0 2px rgba(96,165,250,.32)}
+.bsc.placego:hover{background:#7dd3fc;transform:scale(1.08);z-index:1}
 .bskey{font-size:.78rem;opacity:.7;text-align:center;margin-top:6px}
 /* Word Scramble */
 .wstage{width:var(--bw);margin:auto;padding:24px 16px;border-radius:26px;text-align:center;background:linear-gradient(145deg,#1d4ed8,#0891b2);color:#fff;box-shadow:0 18px 38px rgba(30,64,175,.25);position:relative;overflow:hidden}
@@ -259,6 +276,7 @@ body::after{width:340px;height:340px;background:#a5f3fc;right:-150px;bottom:-120
     </div>
   </div>
 </div>
+<div class="turnbadge hide" id="turnBadge"><span></span>Your turn</div>
 <div class="rollover hide" id="rollover" aria-live="polite">
   <div class="rollbox">
     <div class="rolldie">🎲</div>
@@ -854,23 +872,34 @@ G.scramble={name:'Word Scramble',icon:'🔤',
 
 /* ---------- Battleship ---------- */
 const BSN=8,BSF=[4,3,3,2,2];
-function bsFleet(){
-  const fleet=[],used=new Set();
-  for(const len of BSF){
-    let cells;
-    do{
-      const vert=Math.random()<.5,r=Math.floor(Math.random()*(vert?BSN-len+1:BSN)),c=Math.floor(Math.random()*(vert?BSN:BSN-len+1));
-      cells=Array.from({length:len},(_,k)=>(r+(vert?k:0))*BSN+c+(vert?0:k));
-    }while(cells.some(i=>used.has(i)));
-    cells.forEach(i=>used.add(i));fleet.push(cells);
-  }
-  return fleet;
+function bsCells(start,len,vert){
+  const r=Math.floor(start/BSN),c=start%BSN;
+  if((vert&&r+len>BSN)||(!vert&&c+len>BSN))return null;
+  return Array.from({length:len},(_,k)=>start+(vert?k*BSN:k));
+}
+function bsCanPlace(s,p,cells){
+  if(!cells)return false;
+  const used=new Set(s.ships[p].flat());
+  return cells.every(i=>!used.has(i));
 }
 const bsSunk=(ship,shots)=>ship.every(i=>shots[i]==='hit');
 const bsLeft=(s,p)=>s.ships[p].filter(ship=>!bsSunk(ship,s.shots[1-p])).length;
 G.battleship={name:'Battleship',icon:'🚢',
-  init:()=>({g:'battleship',ships:[bsFleet(),bsFleet()],shots:[Array(64).fill(null),Array(64).fill(null)],turn:0,win:null,note:'Find and sink all 5 ships!'}),
+  init:()=>({g:'battleship',phase:'place',first:null,ships:[[],[]],shots:[Array(64).fill(null),Array(64).fill(null)],turn:0,win:null,note:'Place your fleet before the battle!'}),
   move(s,a,p){
+    if(s.phase==='place'){
+      if(!Array.isArray(a)||a[0]!=='place')return null;
+      if(s.first===null)s.first=p;
+      const len=BSF[s.ships[p].length],cells=bsCells(a[1],len,Boolean(a[2]));
+      if(!len||!bsCanPlace(s,p,cells))return null;
+      s.ships[p].push(cells);
+      if(s.ships[p].length===BSF.length){
+        if(s.ships[1-p].length===BSF.length){
+          s.phase='play';s.turn=s.first;s.note='All ships are ready. Let the battle begin!';
+        }else{s.turn=1-p;s.note=`${names[1-p]}, place your ships.`}
+      }else s.note=`${names[p]} placed a ship. ${BSF.length-s.ships[p].length} left.`;
+      return s;
+    }
     if(typeof a!=='number'||a<0||a>=64||s.shots[p][a]!==null)return null;
     const enemy=1-p,hit=s.ships[enemy].some(ship=>ship.includes(a));
     s.shots[p][a]=hit?'hit':'miss';
@@ -879,9 +908,24 @@ G.battleship={name:'Battleship',icon:'🚢',
     if(bsLeft(s,enemy)===0)s.win=p;else s.turn=enemy;
     return s;
   },
-  info(s){return [bsLeft(s,0)+' ships',bsLeft(s,1)+' ships']},
+  info(s){
+    if(s.phase==='place')return [s.ships[0].length+'/5 placed',s.ships[1].length+'/5 placed'];
+    return [bsLeft(s,0)+' ships',bsLeft(s,1)+' ships'];
+  },
   render(s,can){
-    const mine=me,enemy=1-me,myFire=s.shots[mine],theirFire=s.shots[enemy];
+    const mine=me,enemy=1-me;
+    if(s.phase==='place'){
+      const ownCells=new Set(s.ships[mine].flat()),placing=s.turn===mine&&can;
+      const next=BSF[s.ships[mine].length],vert=Boolean(ui.bsVert);
+      const cells=Array.from({length:64},(_,i)=>{
+        const valid=placing&&bsCanPlace(s,mine,bsCells(i,next,vert));
+        return `<div class="bsc ${ownCells.has(i)?'ship':''} ${valid?'placego':''}" ${valid?`data-bsplace="${i}"`:''}></div>`;
+      }).join('');
+      const fleet=BSF.map((len,i)=>`<span class="fleetship ${i<s.ships[mine].length?'done':i===s.ships[mine].length?'next':''}">${'▰'.repeat(len)}</span>`).join('');
+      if(!placing)return `<div class="bssetup"><div class="bsplaceicon">⚓</div><h3>Your fleet is ready</h3><p>Waiting for ${esc(names[s.turn])} to place their ships.</p><div class="fleetlist">${fleet}</div><div class="bsgrid">${cells}</div></div>`;
+      return `<div class="bssetup"><div class="bsplaceicon">⚓</div><h3>Put your ships</h3><p>Place ship ${s.ships[mine].length+1} of 5 · Length ${next}</p><div class="bsdirections"><button class="bsdir ${!vert?'on':''}" data-bsdir="h">↔ Across</button><button class="bsdir ${vert?'on':''}" data-bsdir="v">↕ Down</button></div><div class="fleetlist">${fleet}</div><div class="bsgrid">${cells}</div><div class="bskey">Tap a bright water square to place this ship.</div></div>`;
+    }
+    const myFire=s.shots[mine],theirFire=s.shots[enemy];
     const ownCells=new Set(s.ships[mine].flat());
     const sunkMine=new Set(s.ships[mine].filter(ship=>bsSunk(ship,theirFire)).flat());
     const sunkEnemy=new Set(s.ships[enemy].filter(ship=>bsSunk(ship,myFire)).flat());
@@ -949,6 +993,7 @@ function draw(){
   $('#score').innerHTML=`<span class="s0">${esc(names[0])} <span class="n">${scores.w[0]}</span></span><span>draws ${scores.d}</span><span class="s1"><span class="n">${scores.w[1]}</span> ${esc(names[1])}</span>`;
   $('#boardCard').classList.toggle('hide',!S);
   $('#ctl').classList.toggle('hide',over||rolling);
+  $('#turnBadge').classList.toggle('hide',!canMove()||rolling);
   $('#pickCard').classList.toggle('hide',!over);
   const mv=votes[me],pv=votes[1-me];
   $('#pickTitle').innerHTML=(S?'Vote for your next game':'Vote for a game')+`<small class="vsub">${mv===null?(pv===null?'Both vote. Same pick starts it. Different picks get a coin flip.':esc(names[1-me])+' voted. Your turn to vote!'):'You voted '+esc(G[mv].name)+'. Waiting for '+esc(names[1-me])+'...'}</small>`;
@@ -1008,6 +1053,10 @@ $('#mOk').onclick=()=>$('#modal').classList.add('hide');
 
 $('#board').addEventListener('click',e=>{
   if(!canMove())return;
+  const dir=e.target.closest('[data-bsdir]');
+  if(dir){ui.bsVert=dir.dataset.bsdir==='v';draw();return}
+  const place=e.target.closest('[data-bsplace]');
+  if(place){act(['place',Number(place.dataset.bsplace),Boolean(ui.bsVert)]);return}
   const word=e.target.closest('[data-word]');
   if(word){const input=$('#wordGuess');if(input&&input.value.trim())act(['guess',input.value]);return}
   const s=e.target.closest('[data-sel]');
