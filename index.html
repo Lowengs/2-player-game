@@ -149,6 +149,18 @@ input:focus{border-color:#2563eb}
 .mnact.alt{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .cash0{color:var(--p0)}.cash1{color:var(--p1)}
 .modal{position:fixed;inset:0;background:rgba(20,40,80,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:grid;place-items:center;z-index:10}
+.rollover{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,rgba(59,130,246,.74),rgba(15,23,42,.92));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.rollbox{width:min(88vw,390px);padding:30px 24px 26px;border-radius:32px;text-align:center;color:#fff;background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.32);box-shadow:0 28px 80px rgba(0,0,0,.35);animation:rollboxIn .35s ease-out}
+.rolldie{font-size:3.4rem;line-height:1;margin-bottom:12px;filter:drop-shadow(0 8px 12px rgba(0,0,0,.25));animation:diceRoll .62s linear infinite}
+.rolltitle{font-size:.78rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;opacity:.8;margin-bottom:12px}
+.rollslot{height:74px;overflow:hidden;border-radius:20px;background:rgba(255,255,255,.96);box-shadow:inset 0 0 0 3px rgba(191,219,254,.9),0 12px 30px rgba(0,0,0,.2)}
+.rollstrip{will-change:transform}
+.rollitem{height:74px;display:flex;align-items:center;justify-content:center;gap:10px;color:#1e3a5f;font-size:1.15rem;font-weight:700}
+.rollitem b{font-size:2rem}.rollwait{min-height:1.4em;margin:14px 0 0;font-weight:700;animation:waitPulse .8s ease-in-out infinite alternate}
+@keyframes rollboxIn{from{opacity:0;transform:scale(.78) translateY(18px)}}
+@keyframes diceRoll{to{transform:rotate(360deg)}}
+@keyframes waitPulse{to{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.rolldie,.rollwait,.rollbox{animation:none!important}}
 .mbox{background:#fff;border-radius:28px;padding:28px 34px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);animation:pop .3s;max-width:86vw}
 .mbox .e{font-size:4rem}.mbox h2{margin:6px 0;font-size:2rem}
 .uno{width:var(--bw);margin:auto}
@@ -245,6 +257,14 @@ body::after{width:340px;height:340px;background:#a5f3fc;right:-150px;bottom:-120
       <div class="gname" id="pickTitle"></div>
       <div id="picker" class="pickgrid"></div>
     </div>
+  </div>
+</div>
+<div class="rollover hide" id="rollover" aria-live="polite">
+  <div class="rollbox">
+    <div class="rolldie">🎲</div>
+    <div class="rolltitle">Rolling your game</div>
+    <div class="rollslot"><div class="rollstrip" id="rollstrip"></div></div>
+    <p class="rollwait" id="rollwait">What will it be?</p>
   </div>
 </div>
 <div class="modal hide" id="modal">
@@ -879,7 +899,7 @@ G.battleship={name:'Battleship',icon:'🚢',
 Object.assign(DESC,{uno:'Match colors or numbers. Empty your hand',chess:'The classic. Checkmate the king',snakes:'Race to 100. Beware the snakes',hex:'Link your two sides first',memory:'Find the most pairs',monopoly:'Buy streets, collect rent, win',scramble:'Solve the mixed word first',battleship:'Find and sink every hidden ship'});
 
 /* ---------- game flow ---------- */
-const canMove=()=>S&&S.win===null&&me===S.turn;
+const canMove=()=>S&&S.win===null&&me===S.turn&&(!S.intro||Date.now()>=S.intro);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function push(ns){
@@ -896,7 +916,7 @@ function act(a){
 function startGame(g,note){
   if(S&&S.win!==null)starter=1-starter;
   votes=[null,null];
-  const ns=G[g].init();ns.turn=starter;
+  const ns=G[g].init();ns.turn=starter;ns.intro=Date.now()+2800;
   if(note)ns.note=note;
   push(ns);
 }
@@ -923,11 +943,12 @@ function forfeit(who){
 function draw(){
   $('#lobby').classList.add('hide');$('#game').classList.remove('hide');
   const over=!S||S.win!==null,w=S?S.win:null;
+  const rolling=Boolean(S&&S.intro&&Date.now()<S.intro);
   const inf=S&&G[S.g].info?G[S.g].info(S):['',''];
   $('#players').innerHTML=[0,1].map(p=>`<div class="pl p${p} ${S&&S.turn===p&&w===null?'on':''}"><i></i>${esc(names[p])}${me===p?' (you)':''}<small>${inf[p]||'&nbsp;'}</small></div>`).join('');
   $('#score').innerHTML=`<span class="s0">${esc(names[0])} <span class="n">${scores.w[0]}</span></span><span>draws ${scores.d}</span><span class="s1"><span class="n">${scores.w[1]}</span> ${esc(names[1])}</span>`;
   $('#boardCard').classList.toggle('hide',!S);
-  $('#ctl').classList.toggle('hide',over);
+  $('#ctl').classList.toggle('hide',over||rolling);
   $('#pickCard').classList.toggle('hide',!over);
   const mv=votes[me],pv=votes[1-me];
   $('#pickTitle').innerHTML=(S?'Vote for your next game':'Vote for a game')+`<small class="vsub">${mv===null?(pv===null?'Both vote. Same pick starts it. Different picks get a coin flip.':esc(names[1-me])+' voted. Your turn to vote!'):'You voted '+esc(G[mv].name)+'. Waiting for '+esc(names[1-me])+'...'}</small>`;
@@ -939,7 +960,35 @@ function draw(){
   else m=(S.note?esc(S.note)+' · ':'')+(canMove()?'Your turn':`${esc(names[S.turn])}'s turn`);
   const el=$('#msg');el.innerHTML=m;el.classList.toggle('win',w!==null);
   $('#board').innerHTML=`<div class="bd t${S.turn}">${G[S.g].render(S,canMove())}</div>`;
+  gameRoll();
   popup();
+}
+
+let rollTimer=null,lastRoll=0;
+function gameRoll(){
+  const overlay=$('#rollover'),active=Boolean(S&&S.intro&&Date.now()<S.intro);
+  clearTimeout(rollTimer);
+  if(!active){overlay.classList.add('hide');return}
+  overlay.classList.remove('hide');
+  const left=Math.max(0,S.intro-Date.now());
+  if(lastRoll!==S.intro){
+    lastRoll=S.intro;
+    const keys=Object.keys(G),chosen=S.g,sequence=[];
+    for(let i=0;i<11;i++)sequence.push(keys[Math.floor(Math.random()*keys.length)]);
+    sequence.push(chosen);
+    const strip=$('#rollstrip');
+    strip.innerHTML=sequence.map(k=>`<div class="rollitem"><b>${G[k].icon}</b><span>${esc(G[k].name)}</span></div>`).join('');
+    strip.style.transform='translateY(0)';
+    $('#rollwait').textContent='What will it be?';
+    const quiet=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!quiet&&strip.animate)strip.animate(
+      [{transform:'translateY(0)'},{transform:`translateY(-${(sequence.length-1)*74}px)`}],
+      {duration:Math.max(100,Math.min(2400,left-100)),easing:'cubic-bezier(.12,.72,.16,1)',fill:'forwards'}
+    );
+    else strip.style.transform=`translateY(-${(sequence.length-1)*74}px)`;
+    setTimeout(()=>{if(S&&S.intro===lastRoll)$('#rollwait').textContent=`Get ready for ${G[chosen].name}!`},Math.max(200,left-600));
+  }
+  rollTimer=setTimeout(()=>{overlay.classList.add('hide');draw()},left+30);
 }
 
 let lastKey='';
