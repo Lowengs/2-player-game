@@ -183,6 +183,21 @@ input:focus{border-color:#2563eb}
 .ucol{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .ucol.big{width:44px;height:44px;cursor:pointer}
 .unoact{padding:10px 18px;border-radius:99px;background:linear-gradient(135deg,#60a5fa,#2563eb);color:#fff;cursor:pointer;font-weight:700}
+/* Simon Says */
+.simon{width:var(--bw);margin:auto;padding:22px;border-radius:30px;background:linear-gradient(145deg,#0f2f68,#0e7490);box-shadow:0 18px 38px rgba(15,47,104,.28);color:#fff;text-align:center;position:relative;overflow:hidden}
+.simtop{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:16px;font-weight:700}
+.simtop span{padding:7px 11px;border-radius:99px;background:rgba(255,255,255,.13)}
+.simpads{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:relative;max-width:340px;margin:auto}
+.simpad,.simflash{aspect-ratio:1;border-radius:28px;border:3px solid rgba(255,255,255,.45)}
+.simpad{cursor:default;box-shadow:inset 0 -8px 16px rgba(0,0,0,.18),0 6px 14px rgba(0,0,0,.18);transition:.12s}
+.simpad.go{cursor:pointer}.simpad.go:hover{filter:brightness(1.18);transform:scale(1.03)}.simpad.go:active{transform:scale(.94);filter:brightness(1.35)}
+.s0{background:#2563eb}.s1{background:#0ea5e9}.s2{background:#06b6d4}.s3{background:#6366f1}
+.simflash{position:absolute;z-index:2;pointer-events:none;opacity:0;box-shadow:0 0 34px #fff,inset 0 0 35px rgba(255,255,255,.85);animation:simFlash .52s ease var(--delay) both}
+.simflash.s0{grid-area:1/1}.simflash.s1{grid-area:1/2}.simflash.s2{grid-area:2/1}.simflash.s3{grid-area:2/2}
+@keyframes simFlash{0%,100%{opacity:0;transform:scale(.92)}35%,70%{opacity:1;transform:scale(1.03);background:#fff}}
+.simmsg{min-height:1.4em;margin:15px 0 10px;font-weight:700}
+.simstart{border:0;border-radius:99px;padding:11px 20px;background:#fff;color:#1d4ed8;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 7px 18px rgba(0,0,0,.18)}
+.simhearts{letter-spacing:2px;color:#bfdbfe}
 /* Polished app shell */
 body{overflow-x:hidden;background:linear-gradient(145deg,#eff7ff 0%,#dbeafe 45%,#eef2ff 100%)}
 body::before,body::after{content:"";position:fixed;border-radius:50%;filter:blur(4px);z-index:-1;opacity:.6;animation:floaty 9s ease-in-out infinite}
@@ -940,7 +955,43 @@ G.battleship={name:'Battleship',icon:'🚢',
     return `<div class="bswrap"><section><div class="bslabel"><span>🎯 Enemy waters</span><span>${bsLeft(s,enemy)} ships left</span></div>${grid(true)}</section><section><div class="bslabel"><span>🛡️ Your fleet</span><span>${bsLeft(s,mine)} ships safe</span></div>${grid(false)}</section><div class="bskey">Red means hit · Blue dot means miss · Gray is your ship</div></div>`;
   }};
 
-Object.assign(DESC,{uno:'Match colors or numbers. Empty your hand',chess:'The classic. Checkmate the king',snakes:'Race to 100. Beware the snakes',hex:'Link your two sides first',memory:'Find the most pairs',monopoly:'Buy streets, collect rent, win',scramble:'Solve the mixed word first',battleship:'Find and sink every hidden ship'});
+/* ---------- Simon Says ---------- */
+G.simon={name:'Simon Says',icon:'🧠',
+  init:()=>({g:'simon',seqs:[[],[]],rounds:[0,0],lives:[3,3],waiting:true,ready:0,input:0,turn:0,win:null,note:'Watch the lights, then repeat them!'}),
+  move(s,a,p){
+    if(a==='start'){
+      if(!s.waiting)return null;
+      s.seqs[p].push(Math.floor(Math.random()*4));
+      s.waiting=false;s.input=0;
+      s.ready=Date.now()+s.seqs[p].length*650+550;
+      s.note=`Watch ${names[p]}'s pattern.`;
+      return s;
+    }
+    if(typeof a!=='number'||a<0||a>3||s.waiting||Date.now()<s.ready)return null;
+    if(a!==s.seqs[p][s.input]){
+      s.lives[p]--;s.waiting=true;s.input=0;
+      if(s.lives[p]===0){s.win=1-p;s.note=`${names[p]} ran out of hearts.`}
+      else{s.turn=1-p;s.note=`Wrong light! ${names[p]} has ${s.lives[p]} hearts left.`}
+      return s;
+    }
+    s.input++;
+    if(s.input===s.seqs[p].length){
+      s.rounds[p]++;s.waiting=true;s.input=0;
+      if(s.rounds[p]>=6){s.win=p;s.note=`${names[p]} remembered six patterns!`}
+      else{s.turn=1-p;s.note=`Perfect! ${names[1-p]}'s turn.`}
+    }else s.note=`Good! ${s.seqs[p].length-s.input} lights left.`;
+    return s;
+  },
+  info(s){return [`${s.rounds[0]}/6 · ${'♥'.repeat(s.lives[0])}`,`${s.rounds[1]}/6 · ${'♥'.repeat(s.lives[1])}`]},
+  render(s,can){
+    const watching=!s.waiting&&Date.now()<s.ready,active=can&&!s.waiting&&!watching;
+    const flashes=watching?s.seqs[s.turn].map((c,i)=>`<i class="simflash s${c}" style="--delay:${i*650}ms"></i>`).join(''):'';
+    let text=watching?'Watch closely…':s.waiting?(can?'Ready for your next pattern?':`Waiting for ${esc(names[s.turn])}…`):active?`Repeat ${s.seqs[s.turn].length} lights in order`:'Watch your partner play';
+    const start=s.waiting&&can?`<button class="simstart" data-a='"start"'>Start pattern</button>`:'';
+    return `<div class="simon"><div class="simtop"><span>Round ${s.rounds[s.turn]+1} of 6</span><span class="simhearts">${'♥'.repeat(s.lives[s.turn])}</span></div><div class="simpads">${[0,1,2,3].map(c=>`<button class="simpad s${c} ${active?'go':''}" ${active?`data-a="${c}"`:''} aria-label="Light ${c+1}"></button>`).join('')}${flashes}</div><div class="simmsg">${text}</div>${start}</div>`;
+  }};
+
+Object.assign(DESC,{uno:'Match colors or numbers. Empty your hand',chess:'The classic. Checkmate the king',snakes:'Race to 100. Beware the snakes',hex:'Link your two sides first',memory:'Find the most pairs',monopoly:'Buy streets, collect rent, win',scramble:'Solve the mixed word first',battleship:'Find and sink every hidden ship',simon:'Watch the lights, then repeat them'});
 
 /* ---------- game flow ---------- */
 const canMove=()=>S&&S.win===null&&me===S.turn&&(!S.intro||Date.now()>=S.intro);
@@ -1005,11 +1056,13 @@ function draw(){
   else m=(S.note?esc(S.note)+' · ':'')+(canMove()?'Your turn':`${esc(names[S.turn])}'s turn`);
   const el=$('#msg');el.innerHTML=m;el.classList.toggle('win',w!==null);
   $('#board').innerHTML=`<div class="bd t${S.turn}">${G[S.g].render(S,canMove())}</div>`;
+  clearTimeout(simonTimer);
+  if(S.g==='simon'&&!S.waiting&&Date.now()<S.ready)simonTimer=setTimeout(draw,S.ready-Date.now()+30);
   gameRoll();
   popup();
 }
 
-let rollTimer=null,lastRoll=0;
+let rollTimer=null,lastRoll=0,simonTimer=null;
 function gameRoll(){
   const overlay=$('#rollover'),active=Boolean(S&&S.intro&&Date.now()<S.intro);
   clearTimeout(rollTimer);
