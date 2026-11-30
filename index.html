@@ -223,7 +223,7 @@ body::after{width:340px;height:340px;background:#a5f3fc;right:-150px;bottom:-120
         <button class="btn" id="play">Play together</button>
       </div>
       <p id="status" style="opacity:.75;min-height:1.4em"></p>
-      <p style="opacity:.6;font-size:.9rem">Both of you open this same page and press Play together.</p>
+      <p id="tip" style="opacity:.6;font-size:.9rem">Press once, then send the copied invite link.</p>
     </div>
   </div>
 
@@ -982,61 +982,85 @@ $('#forfeit').onclick=()=>{
 };
 
 /* ---------- networking (PeerJS, direct browser to browser) ---------- */
-/* One fixed private room. Whoever opens the page first hosts; the second joins. */
-const ROOM='cozybg-us-7f3k2q9x';
+/* A fresh invite link creates a private room for each game night. */
+const params=new URLSearchParams(location.search);
+let room=params.get('room')||'';
+const openedInvite=Boolean(room);
+const peerOptions={debug:0,config:{iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},
+  {urls:'stun:global.stun.twilio.com:3478'}
+]}};
+let connectTimer=null;
+const roomId=()=>`lowegims-${room}`;
 const myName=()=>($('#name').value.trim()||'Player').slice(0,14);
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),3000)}
 function status(t){$('#status').textContent=t}
-
-$('#play').onclick=()=>{
-  if(typeof Peer==='undefined'){status('Could not load the connection tool. Check your internet and reload.');return}
-  localStorage.setItem('cozyName',myName());$('#play').disabled=true;start();
-};
-
-function start(){
-  if(peer)peer.destroy();
-  conn=null;
-  status('Connecting...');
-  peer=new Peer(ROOM);
+function stopPeer(){clearTimeout(connectTimer);connectTimer=null;if(peer&&!peer.destroyed)peer.destroy();peer=null;conn=null}
+function freshRoom(){
+  const bytes=new Uint32Array(2);crypto.getRandomValues(bytes);
+  return Array.from(bytes,n=>n.toString(36)).join('').slice(0,14);
+}
+function saveRoom(){
+  const url=new URL(location.href);url.searchParams.set('room',room);history.replaceState(null,'',url);
+}
+function showInvite(){
+  const link=location.href;
+  status('Waiting for your partner. Send them this copied invite link.');
+  if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>toast('Invite link copied!')).catch(()=>status('Waiting for your partner. Copy this page link and send it.'));
+}
+function hostData(c){
+  if(conn&&conn.open){c.close();return}
+  conn=c;
+  c.on('open',()=>status('Partner found!'));
+  c.on('data',d=>{
+    if(d.t==='hello'){names[1]=String(d.name||'Partner').slice(0,14);broadcast();draw()}
+    else if(d.t==='move'&&S&&S.win===null&&S.turn===1){const ns=G[S.g].move(clone(S),d.a,1);if(ns)push(ns)}
+    else if(d.t==='pick')voteGame(1,d.g);
+    else if(d.t==='restart'){if(S&&S.win===null)startGame(S.g,names[1]+' restarted the game.')}
+    else if(d.t==='forfeit')forfeit(1);
+  });
+  c.on('close',()=>{conn=null;toast('Your partner left');showInvite()});
+}
+function hostRoom(){
+  stopPeer();isHost=true;me=0;names=[myName(),'Partner'];
+  status('Opening your private room...');
+  peer=new Peer(roomId(),peerOptions);
+  connectTimer=setTimeout(()=>status('Still connecting. Try mobile data or another network.'),10000);
+  peer.on('open',()=>{clearTimeout(connectTimer);showInvite()});
+  peer.on('connection',hostData);
   peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
-  peer.on('open',()=>{
-    isHost=true;me=0;names=[myName(),'Partner'];
-    status('Waiting for your partner to open this same link...');
-  });
-  peer.on('connection',c=>{
-    if(conn&&conn.open){c.close();return}
-    conn=c;
-    c.on('data',d=>{
-      if(d.t==='hello'){names[1]=String(d.name||'Partner').slice(0,14);broadcast();draw()}
-      else if(d.t==='move'&&S&&S.win===null&&S.turn===1){const ns=G[S.g].move(clone(S),d.a,1);if(ns)push(ns)}
-      else if(d.t==='pick')voteGame(1,d.g);
-      else if(d.t==='restart'){if(S&&S.win===null)startGame(S.g,names[1]+' restarted the game.')}
-      else if(d.t==='forfeit')forfeit(1);
-    });
-    c.on('close',()=>toast('Your partner left'));
-  });
   peer.on('error',e=>{
-    if(e.type==='unavailable-id')joinAsGuest();
-    else toast('Connection problem: '+e.type);
+    if(e.type==='unavailable-id')joinRoom();
+    else status('Could not connect. Try mobile data or another network.');
   });
 }
-
-function joinAsGuest(){
-  isHost=false;me=1;
-  if(peer)peer.destroy();
-  peer=new Peer();
+function joinRoom(){
+  stopPeer();isHost=false;me=1;
+  status('Finding your partner...');
+  peer=new Peer(undefined,peerOptions);
+  connectTimer=setTimeout(()=>{
+    if(!conn||!conn.open){status('No host found. Opening the room here...');hostRoom()}
+  },5000);
   peer.on('open',()=>{
-    const c=peer.connect(ROOM,{reliable:true});conn=c;
-    c.on('open',()=>{c.send({t:'hello',name:myName()});toast('Connected!')});
-    c.on('close',()=>{if(conn!==c)return;conn=null;toast('Your partner left. Reconnecting...');setTimeout(start,1500)});
+    const c=peer.connect(roomId(),{reliable:true});conn=c;
+    c.on('open',()=>{clearTimeout(connectTimer);c.send({t:'hello',name:myName()});status('Connected!');toast('Partner found!')});
     c.on('data',d=>{if(d.t==='state'){S=d.s;ui.sel=null;names=d.names;scores=d.scores||scores;votes=d.votes||[null,null];draw()}});
+    c.on('close',()=>{if(conn!==c)return;conn=null;toast('Connection lost. Trying again...');setTimeout(joinRoom,1500)});
+    c.on('error',()=>status('Trying another connection...'));
   });
   peer.on('error',e=>{
-    if(e.type==='peer-unavailable'){status('Looking for your partner...');setTimeout(start,2000)}
-    else toast('Connection problem: '+e.type);
+    if(e.type==='peer-unavailable'){clearTimeout(connectTimer);hostRoom()}
+    else status('Could not connect. Try mobile data or another network.');
   });
 }
+$('#play').onclick=()=>{
+  if(typeof Peer==='undefined'){status('The connection tool did not load. Check your internet.');return}
+  localStorage.setItem('cozyName',myName());$('#play').disabled=true;
+  if(!room){room=freshRoom();saveRoom();hostRoom()}
+  else joinRoom();
+};
 $('#name').value=localStorage.getItem('cozyName')||'';
+$('#tip').textContent=openedInvite?'Enter your name, then join your partner.':'Press once, then send the copied invite link.';
 </script>
 </body>
 </html>
