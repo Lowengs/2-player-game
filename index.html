@@ -148,7 +148,23 @@ input:focus{border-color:#2563eb}
 .mnact{padding:10px 18px;border-radius:99px;background:linear-gradient(135deg,#60a5fa,#2563eb);color:#fff;cursor:pointer}
 .mnact.alt{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .cash0{color:var(--p0)}.cash1{color:var(--p1)}
+.mnrent{font-size:.68rem;color:#1d4ed8;background:#dbeafe;border-radius:5px;padding:1px 3px}
+.mnlevel{font-size:.72rem;min-height:.8rem;letter-spacing:-2px}
+.mncontrols{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:5px}
+.mnmini{border:1px solid #bfdbfe;border-radius:99px;background:#fff;color:#1e3a5f;padding:5px 9px;font:inherit;font-size:.75rem;font-weight:700;cursor:pointer}
+.mnmini.on{background:#dbeafe;border-color:#2563eb;color:#1d4ed8}
+.mntradebox{width:100%;padding:7px;border-radius:10px;background:#eff6ff;font-size:.72rem}
+.mntradebox b{display:block;margin:3px 0}.mnlist{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-height:62px;overflow:auto;padding:2px}
+.mnprop{border:1px solid #bfdbfe;border-radius:7px;background:#fff;padding:4px 6px;color:#1e3a5f;font:inherit;font-size:.68rem;cursor:pointer}
+.mnprop.on{background:#2563eb;color:#fff;border-color:#2563eb}
+.mnstatus{padding:7px 9px;border-radius:10px;background:#dbeafe;line-height:1.25}
+.mnbuild{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-height:72px;overflow:auto}
+.mnbuild button{border:1px solid #93c5fd;border-radius:8px;background:#fff;padding:4px 6px;font:inherit;font-size:.67rem;cursor:pointer}
 .modal{position:fixed;inset:0;background:rgba(20,40,80,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:grid;place-items:center;z-index:10}
+.gameupdate{position:fixed;left:14px;top:50%;z-index:8;transform:translateY(-50%);width:min(240px,24vw);padding:14px 16px;border-radius:12px 22px 22px 12px;background:linear-gradient(145deg,#fff,#eff6ff);border:1px solid #bfdbfe;box-shadow:0 12px 30px rgba(30,64,175,.18);color:#1e3a5f}
+.gameupdate small{display:block;color:#2563eb;font-weight:700;text-transform:uppercase;letter-spacing:.12em;margin-bottom:5px}
+.gameupdate strong{display:block;font-size:.9rem;line-height:1.35}
+@media(max-width:980px){.gameupdate{left:8px;top:auto;bottom:16px;transform:none;width:min(58vw,260px);padding:10px 12px;border-radius:14px}.gameupdate small{font-size:.65rem;margin-bottom:2px}.gameupdate strong{font-size:.75rem}}
 .turnbadge{position:fixed;right:14px;top:50%;z-index:9;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:12px 15px;border-radius:99px 10px 10px 99px;color:#fff;font-weight:700;background:linear-gradient(135deg,#2563eb,#06b6d4);box-shadow:0 12px 30px rgba(37,99,235,.35);animation:turnIn .3s ease-out,turnGlow 1.2s ease-in-out infinite alternate}
 .turnbadge span{width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.2)}
 @keyframes turnIn{from{opacity:0;transform:translate(30px,-50%)}}
@@ -291,6 +307,7 @@ body::after{width:340px;height:340px;background:#a5f3fc;right:-150px;bottom:-120
     </div>
   </div>
 </div>
+<div class="gameupdate hide" id="gameUpdate"><small>Game update</small><strong id="updateText"></strong></div>
 <div class="turnbadge hide" id="turnBadge"><span></span>Your turn</div>
 <div class="rollover hide" id="rollover" aria-live="polite">
   <div class="rollbox">
@@ -780,6 +797,125 @@ G.monopoly={name:'Mini Monopoly',icon:'🏠',
     return h;
   }};
 
+/* ---------- Mini Monopoly: trade, houses, hotels ---------- */
+const mnBuildCost=i=>Math.max(50,Math.round(MN[i].pr/100)*50);
+const mnOwnsSet=(s,p,i)=>MN[i].t==='p'&&mnGroup(MN[i].grp).every(j=>s.own[j]===p);
+function mnRent(s,i){
+  const q=MN[i],level=s.level[i]||0,mult=[1,3,7,12,20,30][level],owner=s.own[i];
+  return q.rent*(level?mult:owner!==null&&mnOwnsSet(s,owner,i)?2:1);
+}
+const mnLevelName=n=>n===5?'🏨 Hotel':n?`${'🏠'.repeat(n)} ${n} house${n>1?'s':''}`:'No houses';
+const mnWorth=(s,p)=>s.cash[p]+s.own.reduce((sum,o,i)=>sum+(o===p&&MN[i].t==='p'?MN[i].pr+(s.level[i]||0)*mnBuildCost(i):0),0);
+G.monopoly={name:'Mini Monopoly',icon:'🏠',
+  init:()=>({g:'monopoly',pos:[0,0],cash:[1500,1500],own:Array(24).fill(null),level:Array(24).fill(0),jail:[false,false],turn:0,phase:'roll',trade:null,dice:[0,0],t:0,win:null,note:'Buy streets, build houses, and make trades!'}),
+  move(s,a,p){
+    const end=()=>{
+      s.phase='roll';s.turn=1-p;s.t++;
+      if(s.t>=60&&s.win===null){
+        const w0=mnWorth(s,0),w1=mnWorth(s,1);
+        s.win=w0>w1?0:w1>w0?1:'d';s.note='Time is up. The richest player wins.';
+      }
+    };
+    if(s.phase==='trade'){
+      const tr=s.trade;
+      if(!tr||p!==tr.to)return null;
+      if(a==='tradeAccept'){
+        s.own[tr.give]=tr.to;s.own[tr.want]=tr.from;
+        s.phase='roll';s.turn=tr.from;s.trade=null;
+        s.note=`Trade accepted! ${MN[tr.give].n} and ${MN[tr.want].n} changed owners.`;
+        return s;
+      }
+      if(a==='tradeReject'){
+        s.phase='roll';s.turn=tr.from;s.trade=null;s.note=`${names[p]} rejected the trade.`;return s;
+      }
+      return null;
+    }
+    if(s.phase==='buy'){
+      const sq=MN[s.pos[p]];
+      if(a==='buy'){s.own[s.pos[p]]=p;s.cash[p]-=sq.pr;s.note=`${names[p]} bought ${sq.n}`;end();return s}
+      if(a==='skip'){s.note=`${names[p]} passed on ${sq.n}`;end();return s}
+      return null;
+    }
+    if(Array.isArray(a)&&a[0]==='trade'){
+      const give=Number(a[1]),want=Number(a[2]),to=1-p;
+      if(s.phase!=='roll'||give===want||s.own[give]!==p||s.own[want]!==to)return null;
+      s.trade={from:p,to,give,want};s.phase='trade';s.turn=to;
+      s.note=`${names[p]} offered ${MN[give].n} for ${MN[want].n}.`;
+      return s;
+    }
+    if(Array.isArray(a)&&a[0]==='build'){
+      const i=Number(a[1]),q=MN[i],cost=q&&q.t==='p'?mnBuildCost(i):0;
+      if(s.phase!=='roll'||!q||q.grp==='rr'||s.own[i]!==p||!mnOwnsSet(s,p,i)||(s.level[i]||0)>=5||s.cash[p]<cost)return null;
+      s.cash[p]-=cost;s.level[i]++;
+      s.note=s.level[i]===5?`${names[p]} built a hotel on ${q.n}!`:`${names[p]} built house ${s.level[i]} on ${q.n}.`;
+      return s;
+    }
+    if(a!=='roll'||s.phase!=='roll')return null;
+    if(s.jail[p]){s.jail[p]=false;s.note=`${names[p]} sits out a turn in jail`;end();return s}
+    const d1=1+Math.floor(Math.random()*6),d2=1+Math.floor(Math.random()*6);
+    s.dice=[d1,d2];
+    let np=s.pos[p]+d1+d2,msg=`${names[p]} rolled ${d1+d2}`;
+    if(np>=24){np-=24;s.cash[p]+=200;msg+=', passed GO (+$200)'}
+    s.pos[p]=np;
+    const sq=MN[np];
+    if(sq.t==='p'){
+      const o=s.own[np];
+      if(o===null){
+        if(s.cash[p]>=sq.pr){s.phase='buy';s.note=`${msg}. Buy ${sq.n} for $${sq.pr}? Rent starts at $${sq.rent}.`;return s}
+        msg+=`. Cannot afford ${sq.n}`;
+      }else if(o!==p){
+        const rent=mnRent(s,np);s.cash[p]-=rent;s.cash[o]+=rent;msg+=`. Paid $${rent} rent for ${sq.n}`;
+      }else msg+=`. Welcome home to ${sq.n}`;
+    }else if(sq.t==='tax'){s.cash[p]-=100;msg+='. Tax: -$100'}
+    else if(sq.t==='ch'){
+      const r=Math.floor(Math.random()*5);
+      if(r===0){s.cash[p]+=120;msg+='. Chance: +$120'}
+      else if(r===1){s.cash[p]-=60;msg+='. Chance: pay $60'}
+      else if(r===2){s.cash[p]+=60;msg+='. Chance: +$60'}
+      else if(r===3){s.pos[p]=0;s.cash[p]+=200;msg+='. Chance: go to GO (+$200)'}
+      else{s.pos[p]=6;s.jail[p]=true;msg+='. Chance: go to jail'}
+    }else if(sq.t==='gj'){s.pos[p]=6;s.jail[p]=true;msg+='. Go to jail!'}
+    s.note=msg;
+    if(s.cash[p]<0){s.win=1-p;s.note=msg+'. Bankrupt!';return s}
+    end();return s;
+  },
+  info(s){return ['$'+s.cash[0], '$'+s.cash[1]]},
+  render(s,can){
+    let h='<div class="grid mn">';
+    MN.forEach((q,i)=>{
+      const [r,c]=mnRC(i),o=s.own[i],level=s.level[i]||0;
+      const tk=[0,1].filter(p=>s.pos[p]===i).map(p=>`<b class="tk p${p}"></b>`).join('');
+      const bar=q.t==='p'?`<div class="bar" style="background:${MNC[q.grp]}"></div>`:'<div class="bar"></div>';
+      const price=q.t==='p'?`$${q.pr}`:q.t==='tax'?'-$100':q.t==='ch'?'?':q.t==='go'?'+$200':q.t==='jail'?'🔒':q.t==='gj'?'🚔':'🅿️';
+      const rent=q.t==='p'?`<span class="mnrent">R $${mnRent(s,i)}</span>`:'';
+      const builds=q.t==='p'&&q.grp!=='rr'?`<span class="mnlevel">${level===5?'🏨':'🏠'.repeat(level)}</span>`:'';
+      const title=q.t==='p'?`${q.n}: price $${q.pr}, rent $${mnRent(s,i)}, ${mnLevelName(level)}`:q.n;
+      h+=`<div class="mc2 ${o===null?'':'o'+o}" title="${title}" style="grid-row:${r+1};grid-column:${c+1}">${bar}<span>${q.n}</span><span>${price}</span>${rent}${builds}<div class="tks">${tk||'&nbsp;'}</div></div>`;
+    });
+    let act='';
+    if(s.win===null&&s.phase==='trade'){
+      const tr=s.trade;
+      const offer=`${esc(names[tr.from])} offers <b>${MN[tr.give].n}</b> for <b>${MN[tr.want].n}</b>.`;
+      act=can?`<div class="mnstatus">${offer}<div class="mncontrols"><button class="mnmini on" data-a='"tradeAccept"'>Accept</button><button class="mnmini" data-a='"tradeReject"'>Reject</button></div></div>`:`<div class="mnstatus">${offer}<br>Waiting for ${esc(names[tr.to])}…</div>`;
+    }else if(s.win===null&&can&&s.phase==='buy'){
+      const q=MN[s.pos[s.turn]];act=`<div>Rent: $${q.rent}</div><div class="mncontrols"><button class="mnact" data-a='"buy"'>Buy $${q.pr}</button><button class="mnmini" data-a='"skip"'>Skip</button></div>`;
+    }else if(s.win===null&&can&&s.phase==='roll'){
+      const mine=s.own.map((o,i)=>o===s.turn?i:-1).filter(i=>i>=0),theirs=s.own.map((o,i)=>o===1-s.turn?i:-1).filter(i=>i>=0);
+      const builds=mine.filter(i=>MN[i].grp!=='rr'&&mnOwnsSet(s,s.turn,i)&&(s.level[i]||0)<5);
+      let panel='';
+      if(ui.mnPanel==='trade'){
+        const give=mine.includes(ui.mnGive)?ui.mnGive:null,want=theirs.includes(ui.mnWant)?ui.mnWant:null;
+        const list=(arr,key,sel)=>arr.map(i=>`<button class="mnprop ${sel===i?'on':''}" data-${key}="${i}">${MN[i].n}</button>`).join('')||'<span>None yet</span>';
+        panel=`<div class="mntradebox"><b>Your property</b><div class="mnlist">${list(mine,'mngive',give)}</div><b>Property you want</b><div class="mnlist">${list(theirs,'mnwant',want)}</div>${give!==null&&want!==null?`<button class="mnmini on" data-a='${JSON.stringify(['trade',give,want])}'>Send trade</button>`:''}</div>`;
+      }else if(ui.mnPanel==='build'){
+        panel=`<div class="mntradebox"><b>Build houses and hotels</b><div class="mnbuild">${builds.map(i=>{const cost=mnBuildCost(i),next=(s.level[i]||0)===4?'Hotel':`House ${(s.level[i]||0)+1}`;return `<button ${s.cash[s.turn]>=cost?`data-a='${JSON.stringify(['build',i])}'`:''}>${MN[i].n}<br>${next} · $${cost}</button>`}).join('')||'<span>Own every street in one color first.</span>'}</div></div>`;
+      }
+      act=`<div class="mncontrols"><button class="mnact" data-a='"roll"'>🎲 Roll</button><button class="mnmini ${ui.mnPanel==='trade'?'on':''}" data-mnpanel="trade">⇄ Trade</button><button class="mnmini ${ui.mnPanel==='build'?'on':''}" data-mnpanel="build">🏠 Build</button></div>${panel}`;
+    }else if(s.win===null)act=`<div>Waiting for ${esc(names[s.turn])}…</div>`;
+    h+=`<div class="mnc"><div><span class="cash0">${esc(names[0])} $${s.cash[0]}</span> · <span class="cash1">${esc(names[1])} $${s.cash[1]}</span></div><div>🎲 ${s.dice[0]||'-'} + ${s.dice[1]||'-'} · turn ${Math.min(s.t+1,60)} of 60</div>${act}</div></div>`;
+    return h;
+  }};
+
 /* ---------- UNO ---------- */
 const UC=['R','Y','G','B'];
 const UNAME={R:'red',Y:'yellow',G:'green',B:'blue',W:'wild'};
@@ -1045,6 +1181,8 @@ function draw(){
   $('#boardCard').classList.toggle('hide',!S);
   $('#ctl').classList.toggle('hide',over||rolling);
   $('#turnBadge').classList.toggle('hide',!canMove()||rolling);
+  $('#gameUpdate').classList.toggle('hide',!S||!S.note||rolling);
+  if(S&&S.note)$('#updateText').textContent=S.note;
   $('#pickCard').classList.toggle('hide',!over);
   const mv=votes[me],pv=votes[1-me];
   $('#pickTitle').innerHTML=(S?'Vote for your next game':'Vote for a game')+`<small class="vsub">${mv===null?(pv===null?'Both vote. Same pick starts it. Different picks get a coin flip.':esc(names[1-me])+' voted. Your turn to vote!'):'You voted '+esc(G[mv].name)+'. Waiting for '+esc(names[1-me])+'...'}</small>`;
@@ -1053,7 +1191,7 @@ function draw(){
   $('#now').textContent=G[S.g].icon+' '+G[S.g].name;
   let m;
   if(w!==null)m=(w==='d'?"It's a draw 🤝":`🎉 ${esc(names[w])} wins! +1 point`)+(S.note?` (${esc(S.note)})`:'');
-  else m=(S.note?esc(S.note)+' · ':'')+(canMove()?'Your turn':`${esc(names[S.turn])}'s turn`);
+  else m=canMove()?'Your turn':`${esc(names[S.turn])}'s turn`;
   const el=$('#msg');el.innerHTML=m;el.classList.toggle('win',w!==null);
   $('#board').innerHTML=`<div class="bd t${S.turn}">${G[S.g].render(S,canMove())}</div>`;
   clearTimeout(simonTimer);
@@ -1106,6 +1244,12 @@ $('#mOk').onclick=()=>$('#modal').classList.add('hide');
 
 $('#board').addEventListener('click',e=>{
   if(!canMove())return;
+  const mnPanel=e.target.closest('[data-mnpanel]');
+  if(mnPanel){ui.mnPanel=ui.mnPanel===mnPanel.dataset.mnpanel?null:mnPanel.dataset.mnpanel;draw();return}
+  const mnGive=e.target.closest('[data-mngive]');
+  if(mnGive){ui.mnGive=Number(mnGive.dataset.mngive);draw();return}
+  const mnWant=e.target.closest('[data-mnwant]');
+  if(mnWant){ui.mnWant=Number(mnWant.dataset.mnwant);draw();return}
   const dir=e.target.closest('[data-bsdir]');
   if(dir){ui.bsVert=dir.dataset.bsdir==='v';draw();return}
   const place=e.target.closest('[data-bsplace]');
